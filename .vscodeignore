@@ -13,6 +13,7 @@ tsconfig.json
 esbuild.js
 generate-icon.js
 ROADMAP.md
+PRODUCT.md
 SECURITY.md
 .ai-memory/**
 *.vsix

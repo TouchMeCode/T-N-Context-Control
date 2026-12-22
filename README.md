@@ -7,7 +7,10 @@ of your local AI assistant conversations (Claude Code, Codex, Cline) and warns
 you before the context window fills up — then generates a portable **handoff**
 markdown you can paste into another AI session.
 
-Everything runs **100% locally**. No conversation ever leaves your machine.
+Monitoring, handoffs, Skill inspection/sharing and Review Packs run locally.
+Optional AI review and Skill activation tests use a model you select in the
+editor. They can send selected source or metadata to its provider and consume
+provider quota/billing; you review the scope and approve before dispatch.
 
 Future provider/editor work—including Gemini, Cursor-native conversations,
 Antigravity, and other AI coding tools—is tracked in the
@@ -33,6 +36,18 @@ Antigravity, and other AI coding tools—is tracked in the
   timeline of every meaningful user/assistant turn—without `trimmed` gaps.
 - Keeps Generate Handoff scoped to the active project. In a multi-root window,
   it asks which project to use when the active editor does not identify one.
+- Turns the active project's conversation into an editable, reusable Agent
+  Skill for Codex, Claude Code, Gemini CLI, or the portable `.agents/skills`
+  location. Drafting and validation stay local, and nothing is saved until the
+  user reviews the preview.
+- **Skill Doctor** checks activation descriptions, sample prompts, referenced
+  files and scripts, and helps edit an existing Skill.
+- Imports/exports Skill ZIPs with supporting files, including Skills from
+  another project. Imported scripts are never executed automatically.
+- Builds **Code Review Packs** from a stable Git/source snapshot, collects
+  selected compile/test/lint results, and exports evidence for another AI.
+- Keeps the main AI chat in control of independent code reviewers through a
+  VS Code chat tool or a local MCP bridge for compatible Codex/Claude hosts.
 
 ## Token counting
 
@@ -72,6 +87,8 @@ code --install-extension tn-control.tn-context-control
    - **Open Dashboard** — every session across tools, sorted by usage.
    - **Generate Handoff** — writes a portable summary `.md` to `.ai-memory/` so
      you can continue the work in a fresh AI session before you run out of context.
+   - **Create Skill from Conversation** — creates a local `SKILL.md` draft,
+     lets you edit it, checks it for risky content, and saves it only after confirmation.
 
 ### Develop from source
 
@@ -79,9 +96,36 @@ code --install-extension tn-control.tn-context-control
 npm install
 npm run bundle   # production bundle (or: npm run compile)
 npm test         # run the unit tests
+npm run test:host # isolated tests in the real VS Code Extension Host
 ```
 
 Press **F5** to launch an Extension Development Host.
+
+### Create a project Skill
+
+Run **Context Control: Create Skill from Conversation**. The command uses the
+newest matching Codex or Claude Code conversation in the selected project.
+Choose a kebab-case name, describe when the Skill should activate, then choose
+the destination:
+
+| Target | Project directory |
+|--------|-------------------|
+| Universal / Codex | `.agents/skills/<name>/SKILL.md` |
+| Claude Code | `.claude/skills/<name>/SKILL.md` |
+| Gemini CLI | `.gemini/skills/<name>/SKILL.md` |
+
+Edit the Markdown draft, then click the **Save Skill** icon in the editor
+toolbar, use **Context Control: Save Skill Draft**, or click **Save Skill** in
+the notification. The
+local generator provides a general workflow and recent conversation excerpts;
+review them for reusable instructions and remove one-off or private details.
+It does not call an AI model or verify assistant claims. Invalid YAML and
+recognized credential patterns block saving. Command and user-path warnings
+can be reviewed before proceeding. Existing Skills require confirmation to
+replace; linked destinations and unsaved editor changes are protected.
+
+Start a new agent session in the project after saving. Gemini is an export
+target in this release; reading Gemini conversation history is still planned.
 
 ## Commands
 
@@ -91,6 +135,16 @@ Press **F5** to launch an Extension Development Host.
 | `Context Control: Show Context Status` | Show current token usage, ETA, and cost |
 | `Context Control: Open Dashboard` | List all sessions sorted by usage |
 | `Context Control: Generate Handoff` | Build a handoff and write it to `.md` |
+| `Context Control: Create Skill from Conversation` | Preview, validate, and save a reusable project Skill |
+| `Context Control: Skill Doctor` | Check triggers, prompt examples, references and scripts; edit an existing Skill |
+| `Context Control: Import Skill` | Preview and install a ZIP, Markdown file or another project's SKILL.md |
+| `Context Control: Export Skill ZIP` | Package a Skill and its supporting resources for sharing |
+| `Context Control: Export Code Review Pack` | Capture source, Git diff and available check evidence |
+| `Context Control: Run Review Checks` | Run selected npm compile/test/lint scripts and record exit status |
+| `Context Control: Start AI Review Team` | Select coordinator/reviewer models and consolidate independent reviews |
+| `Context Control: Create Code Review Skill` | Create a reusable, editable review Skill for this project |
+| `Context Control: Review MCP Setup` | Show connection settings for the bundled local review MCP server |
+| `Context Control: Save Skill Draft` | Save the active Skill preview after validation |
 | `Context Control: Export Handoff to .md` | Alias of Generate Handoff |
 | `Context Control: Open Cockpit` | Reveal the sidebar gauges |
 | `Context Control: Show Logs` | Open the diagnostics output channel |
@@ -106,7 +160,66 @@ Press **F5** to launch an Extension Development Host.
 | `contextControl.outputDir` | `.ai-memory` | Where handoff files are written (relative to workspace) |
 | `contextControl.adapters` | `["claude-code", "codex"]` | Which adapters to enable; Cline is available as an opt-in preview |
 
-## Supported adapters
+## Skill Doctor and sharing
+
+Open a saved `SKILL.md` and run **Skill Doctor**. Enter one prompt that should
+activate it and one that should not. Local wording checks are heuristics. If
+your editor exposes models, you may opt into one selected-model classification
+request after reviewing its quota and data-transmission implications. This
+tests routing wording, not guaranteed activation in every AI host.
+
+The report checks referenced files and scans script text without running it.
+Choose **Edit Skill** or **Improve Trigger** to edit the original in the editor;
+changes stay unsaved for review. **Import Skill** accepts a ZIP, standalone
+Markdown, or another project's `SKILL.md` together with its supporting files.
+**Export Skill ZIP** opens an editable manifest and lists captured resources.
+Manifest edits are included in the ZIP; restart export to refresh resources.
+
+Imports reject unsafe paths, linked resources, likely credentials and oversized
+archives (5 MB compressed, 2 MB expanded, up to 100 files). Resource-bearing
+Skills are installed into a new folder rather than merged into an existing
+tree. Review resources before sharing or loading them into an AI host: the
+extension never executes imported scripts, but a host can execute Skill hooks
+or dynamic instructions after you install the Skill.
+
+## Code review workflow
+
+1. Save your source files and select the Git repository root. Use **Run Review
+   Checks** to choose source scope and the npm compile/test/lint scripts to run.
+   Scripts and lifecycle hooks execute project code only after confirmation;
+   progress can be cancelled and terminal output remains visible in editor tasks.
+2. Use **Export Code Review Pack** with the same source scope to collect HEAD,
+   Git diff, numbered source and matching check exit statuses. Deleted files
+   use their HEAD content and findings are marked as HEAD line references. Save the Markdown
+   report, including your preview edits, or create a reusable **Code Review Skill**. A missing script or stale
+   check is shown as not-run, never passed. Non-npm results can be added manually
+   by the user to a saved report; this release does not execute Python or other
+   build systems automatically.
+3. **Start AI Review Team** selects a coordinator and reviewer model from the
+   editor's configured providers. The coordinator plans two or three roles;
+   isolated reviewer requests run at most two at once; the coordinator synthesizes
+   their findings. At most five requests, no automated retries/fallback providers.
+4. In compatible VS Code Chat, attach **#tnReviewTeam** and ask the main chat to
+   dispatch distinct correctness/security/tests assignments. Results return to
+   that chat for consolidation; this path uses up to three reviewer requests.
+5. For Codex/Claude, run **Review MCP Setup** and add the shown stdio server in
+   your host's MCP settings. Requires Node.js 18+ and Git. Ask the main chat to
+   call `prepare_review`, dispatch native subagents if supported, submit actual
+   role results with `submit_review`, then call `finish_review`. The server
+   never spawns AI agents or calls a model itself. Sequential fallback must be
+   disclosed when the calling host cannot spawn subagents.
+
+Review scope is limited to 30 files, 256 KB per file and 180,000 characters total.
+Oversized or private inputs stop with an explanation; they are not trimmed.
+No files are changed by review models, and no tools are supplied to them.
+Finding severity and file/line locations are validated; the explanation itself
+still requires human or main-chat verification. Failed/cancelled roles remain
+visible. Source freshness is checked again after AI review; changed or unreadable
+source is flagged in the report. Evidence is bound to the selected source snapshot, not a guarantee about
+unselected files. Editor APIs differ: local workflows remain usable without
+model/tool APIs; Cursor and Antigravity AI integration is not yet verified.
+
+## Supported conversation adapters
 
 | Adapter | Status |
 |---------|--------|
@@ -121,6 +234,8 @@ Press **F5** to launch an Extension Development Host.
 - The Cline adapter is unverified — field names/paths may differ per version.
 - The handoff generator is rule-based (regex/keyword), not LLM-powered, so its
   summaries are best-effort.
+- Skill drafts are deterministic and local rather than LLM-generated. Review
+  and edit the preview before saving it as project instructions.
 - Context window is inferred per model (Opus/Sonnet 4.5+ → 1M, Haiku/older → 200k)
   unless the provider reports it (Codex). If usage exceeds the inferred window,
   the limit is escalated so usage never reports a nonsensical >100%.
@@ -142,7 +257,14 @@ extension's Marketplace Q&A tab.
 
 ## Privacy
 
-Context Control reads local files only and never transmits conversation content.
+Monitoring, handoffs and local Skill/Review Pack operations do not send data to
+a model. Optional AI activation tests send the Skill description and sample
+prompts; optional AI reviews send the chosen snapshot, assignments and review
+results to the selected model provider after confirmation. Its existing
+authentication, permissions, quota and billing apply. There is no telemetry or
+automatic model fallback. The local MCP bridge reads only its pinned workspace,
+keeps review sessions in memory, and has no HTTP listener or model credentials;
+your calling AI host controls how it uses returned source data.
 `docs/research/findings.md` and the `.ai-memory/` output folder are gitignored.
 
 ## License

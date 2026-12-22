@@ -17,6 +17,10 @@ import { modelLimitFromMessages } from "./core/modelLimits";
 import { FileStatCache, type FileFingerprint } from "./core/fileStatCache";
 import { initLog, log, logError, showLog, disposeLog } from "./core/log";
 import type { ContextStats, NormalizedMessage, RateLimitWindow, Source } from "./core/types";
+import { SkillWizard } from "./skills/wizard";
+import { SkillSharing } from "./skills/sharing";
+import { runSkillDoctor } from "./skills/doctorCommand";
+import { ReviewController, type ReviewToolInput } from "./review/controller";
 
 /** Cap how many sessions the dashboard parses, to bound a full scan. */
 const DASHBOARD_SESSION_LIMIT = 50;
@@ -45,6 +49,14 @@ type ContextControlMenuCommand =
   | "handoff"
   | "logs"
   | "scan"
+  | "skill"
+  | "doctor"
+  | "importSkill"
+  | "exportSkill"
+  | "reviewPack"
+  | "reviewTeam"
+  | "checks"
+  | "mcp"
   | "status";
 
 interface ContextControlMenuItem extends vscode.QuickPickItem {
@@ -535,6 +547,42 @@ export function activate(context: vscode.ExtensionContext): void {
     await scan(true);
   }
 
+  /** Build, preview, validate, and save a local Skill from the active conversation. */
+  const sharing = new SkillSharing(handoffWorkspaceRoot);
+  const reviewController = new ReviewController(handoffWorkspaceRoot, context.extensionPath);
+  if (vscode.lm?.registerTool && vscode.LanguageModelToolResult && vscode.LanguageModelTextPart) {
+    context.subscriptions.push(vscode.lm.registerTool<ReviewToolInput>("contextControl_reviewTeam", {
+      async invoke(options, token) {
+        try {
+          return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(await reviewController.tool(options.input, token))]);
+        } catch (error) {
+          logError("review team tool failed", error);
+          return new vscode.LanguageModelToolResult([new vscode.LanguageModelTextPart(`Review did not complete: ${error instanceof Error ? error.message : "Unknown review error"}`)]);
+        }
+      },
+      prepareInvocation() { return { invocationMessage: "Preparing independent reviewers; results return to the main chat." }; },
+    }));
+  }
+  let skillInProgress = false;
+  async function createSkillFromConversation(): Promise<void> {
+    if (skillInProgress) {
+      void vscode.window.showInformationMessage("Context Control: finish or cancel the open Skill draft first.");
+      return;
+    }
+    skillInProgress = true;
+    try {
+      const wizard = new SkillWizard(handoffWorkspaceRoot, async (workspaceRoot) => {
+        const selected = await findBestSession([workspaceRoot]);
+        return selected
+          ? { messages: selected.messages, source: selected.adapter.name }
+          : undefined;
+      });
+      await wizard.run();
+    } finally {
+      skillInProgress = false;
+    }
+  }
+
   async function openCockpit(): Promise<void> {
     if (!latest) {
       await scan(true);
@@ -566,10 +614,22 @@ export function activate(context: vscode.ExtensionContext): void {
           command: "handoff",
         },
         {
+          label: "$(tools) Create Skill from Conversation",
+          description: "draft and validate a local Agent Skill",
+          command: "skill",
+        },
+        {
           label: "$(sync) Scan Conversations",
           description: "refresh status bar and panels",
           command: "scan",
         },
+        { label: "$(checklist) Skill Doctor", description: "inspect triggers, examples and resources", command: "doctor" },
+        { label: "$(cloud-download) Import Skill", description: "ZIP, Markdown or another project's Skill", command: "importSkill" },
+        { label: "$(cloud-upload) Export Skill ZIP", description: "share a Skill and its resources", command: "exportSkill" },
+        { label: "$(diff) Export Code Review Pack", description: "Git diff, source and check evidence", command: "reviewPack" },
+        { label: "$(beaker) Run Review Checks", description: "choose compile/test/lint scripts", command: "checks" },
+        { label: "$(organization) Start AI Review Team", description: "coordinator plus independent reviewers", command: "reviewTeam" },
+        { label: "$(plug) Review MCP Setup", description: "connect the main Codex or Claude chat", command: "mcp" },
         {
           label: "$(info) Show Status",
           description: "show current context summary",
@@ -602,12 +662,22 @@ export function activate(context: vscode.ExtensionContext): void {
       case "scan":
         await vscode.commands.executeCommand("contextControl.scan");
         break;
+      case "skill":
+        await vscode.commands.executeCommand("contextControl.createSkill");
+        break;
       case "status":
         await vscode.commands.executeCommand("contextControl.status");
         break;
       case "logs":
         await vscode.commands.executeCommand("contextControl.showLogs");
         break;
+      case "doctor": await vscode.commands.executeCommand("contextControl.skillDoctor"); break;
+      case "importSkill": await vscode.commands.executeCommand("contextControl.importSkill"); break;
+      case "exportSkill": await vscode.commands.executeCommand("contextControl.exportSkill"); break;
+      case "reviewPack": await vscode.commands.executeCommand("contextControl.reviewPack"); break;
+      case "reviewTeam": await vscode.commands.executeCommand("contextControl.reviewTeam"); break;
+      case "checks": await vscode.commands.executeCommand("contextControl.reviewChecks"); break;
+      case "mcp": await vscode.commands.executeCommand("contextControl.reviewMcpSetup"); break;
     }
   }
 
@@ -664,6 +734,22 @@ export function activate(context: vscode.ExtensionContext): void {
       const saved = await exporter.export(md, selected.workspaceRoot);
       void vscode.window.showInformationMessage(`Context Control: handoff saved to ${saved}`);
     }),
+
+    vscode.commands.registerCommand("contextControl.createSkill", () =>
+      createSkillFromConversation()
+    ),
+
+    vscode.commands.registerCommand("contextControl.saveSkill", () =>
+      SkillWizard.saveActiveDraft()
+    ),
+    vscode.commands.registerCommand("contextControl.skillDoctor", () => runSkillDoctor()),
+    vscode.commands.registerCommand("contextControl.importSkill", () => sharing.import()),
+    vscode.commands.registerCommand("contextControl.exportSkill", () => sharing.export()),
+    vscode.commands.registerCommand("contextControl.reviewPack", () => reviewController.pack()),
+    vscode.commands.registerCommand("contextControl.reviewChecks", () => reviewController.checksCommand()),
+    vscode.commands.registerCommand("contextControl.reviewTeam", () => reviewController.review()),
+    vscode.commands.registerCommand("contextControl.reviewSkill", () => reviewController.createSkill()),
+    vscode.commands.registerCommand("contextControl.reviewMcpSetup", () => reviewController.mcpSetup()),
 
     vscode.commands.registerCommand("contextControl.export", async () => {
       // Alias of handoff: generate + write to .md.

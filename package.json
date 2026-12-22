@@ -1,8 +1,8 @@
 {
   "name": "tn-context-control",
   "displayName": "T&N Context Control",
-  "description": "Monitor AI coding context usage (Claude Code, Codex, Cline) and generate portable handoffs — by T&N Control",
-  "version": "0.2.6",
+  "description": "AI context monitoring, Skill Doctor and sharing, Git review packs and coordinated AI code reviews — by T&N Control",
+  "version": "0.4.0",
   "publisher": "tn-control",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "icon.png",
@@ -29,7 +29,11 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "bundle": "node esbuild.js",
-    "test": "npm run compile && node --test test/pure.test.js",
+    "test": "npm run compile && node --test test/pure.test.js test/skills.test.js test/release.test.js",
+    "test:mcp": "npm run bundle && node --test test/mcp.test.js",
+    "test:host": "npm run compile && npm run bundle && node test/run-host.js",
+    "package": "npx @vscode/vsce package --no-dependencies",
+    "verify:vsix": "node test/verify-vsix.js",
     "vscode:prepublish": "npm run bundle"
   },
   "contributes": {
@@ -73,6 +77,17 @@
         "title": "Context Control: Generate Handoff"
       },
       {
+        "command": "contextControl.createSkill",
+        "title": "Context Control: Create Skill from Conversation"
+      },
+      {
+        "command": "contextControl.saveSkill",
+        "title": "Context Control: Save Skill Draft",
+        "shortTitle": "Save Skill",
+        "icon": "$(save)",
+        "enablement": "contextControl.skillDraftActive"
+      },
+      {
         "command": "contextControl.export",
         "title": "Context Control: Export Handoff to .md"
       },
@@ -83,8 +98,41 @@
       {
         "command": "contextControl.showLogs",
         "title": "Context Control: Show Logs"
+      },
+      { "command": "contextControl.skillDoctor", "title": "Context Control: Skill Doctor" },
+      { "command": "contextControl.importSkill", "title": "Context Control: Import Skill" },
+      { "command": "contextControl.exportSkill", "title": "Context Control: Export Skill ZIP" },
+      { "command": "contextControl.reviewPack", "title": "Context Control: Export Code Review Pack" },
+      { "command": "contextControl.reviewChecks", "title": "Context Control: Run Review Checks" },
+      { "command": "contextControl.reviewTeam", "title": "Context Control: Start AI Review Team" },
+      { "command": "contextControl.reviewSkill", "title": "Context Control: Create Code Review Skill" },
+      { "command": "contextControl.reviewMcpSetup", "title": "Context Control: Review MCP Setup" }
+    ],
+    "languageModelTools": [
+      {
+        "name": "contextControl_reviewTeam",
+        "displayName": "Independent Code Reviewers",
+        "toolReferenceName": "tnReviewTeam",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "Dispatch two or three independent read-only reviewer requests and return evidence to this main chat. You remain coordinator: provide distinct correctness, security and tests tasks, validate findings, consolidate disagreement and disclose incomplete results. The user selects a model and approves source transmission before dispatch. No tools or file edits are available to reviewers.",
+        "inputSchema": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "files": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "string" }, "description": "Workspace-relative source paths; omitted means Git changes." },
+            "tasks": { "type": "array", "minItems": 2, "maxItems": 3, "items": { "type": "object", "additionalProperties": false, "properties": { "role": { "type": "string", "enum": ["correctness", "security", "tests"] }, "focus": { "type": "string", "minLength": 10, "maxLength": 1000 } }, "required": ["role", "focus"] } }
+          }
+        }
       }
     ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "contextControl.saveSkill",
+          "when": "contextControl.skillDraftActive",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "title": "Context Control",
       "properties": {
@@ -127,10 +175,13 @@
   "devDependencies": {
     "@types/node": "^18.19.0",
     "@types/vscode": "^1.85.0",
+    "@vscode/test-electron": "^2.5.2",
     "esbuild": "^0.28.2",
     "typescript": "^5.4.0"
   },
   "dependencies": {
-    "chokidar": "^4.0.3"
+    "chokidar": "^4.0.3",
+    "jszip": "^3.10.2",
+    "yaml": "^2.9.1"
   }
 }

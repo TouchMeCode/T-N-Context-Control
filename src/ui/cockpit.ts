@@ -37,6 +37,8 @@ export class Cockpit implements vscode.WebviewViewProvider {
         void vscode.commands.executeCommand("contextControl.scan");
       } else if (msg?.command === "handoff") {
         void vscode.commands.executeCommand("contextControl.handoff");
+      } else if (msg?.command === "skill") {
+        void vscode.commands.executeCommand("contextControl.createSkill");
       } else if (msg?.command === "dashboard") {
         void vscode.commands.executeCommand("contextControl.dashboard");
       }
@@ -75,8 +77,8 @@ export class Cockpit implements vscode.WebviewViewProvider {
   .card { border: 1px solid var(--vscode-panel-border); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
   .badge { display: inline-block; padding: 1px 7px; border-radius: 10px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); font-size: 10px; }
   .pill { display: inline-block; padding: 1px 6px; border: 1px solid var(--vscode-panel-border); border-radius: 999px; color: var(--vscode-descriptionForeground); font-size: 10px; }
-  .btns { display: flex; gap: 6px; margin-top: 8px; }
-  button { flex: 1; font-family: inherit; font-size: 11px; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: none; padding: 5px; border-radius: 4px; cursor: pointer; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  button { flex: 1 1 42%; font-family: inherit; font-size: 11px; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: none; padding: 5px; border-radius: 4px; cursor: pointer; }
   button.sec { color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
   h3 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--vscode-descriptionForeground); }
   .small { font-size: 11px; }
@@ -113,6 +115,7 @@ export class Cockpit implements vscode.WebviewViewProvider {
       <button onclick="send('scan')">Refresh</button>
       <button class="sec" onclick="send('dashboard')">Dashboard</button>
       <button class="sec" onclick="send('handoff')">Handoff</button>
+      <button class="sec" onclick="send('skill')">Skill</button>
     </div>
     <div class="small muted" id="updated" style="margin-top:6px"></div>
   </div>

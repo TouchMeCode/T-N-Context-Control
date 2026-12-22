@@ -1,6 +1,51 @@
 # T&N Context Control — Product Roadmap
 
-Last updated: 2026-10-04
+Last updated: 2026-12-22
+
+## Release sequence
+
+- **0.3.0 — Skill Builder:** released. Conversation-to-Skill drafting and preview.
+- **0.3.1 — Skill Doctor milestone:** trigger breadth/specificity, positive and
+  negative prompt checks, references/scripts inspection, edit existing Skills,
+  import from other projects. Included in the 0.4.0 package, not omitted.
+- **0.3.2 — Code Review Pack milestone:** Git diff/source snapshots, selected
+  compile/test/lint evidence, severity rubric, exported reports and reusable
+  project review Skills. Included in the 0.4.0 package, not omitted.
+- **0.4.0 — AI review coordination and sharing:** main-chat-controlled review
+  tasks through VS Code tools and a local Codex/Claude MCP bridge; coordinator
+  and independent reviewer requests; Skill ZIP import/export. Implementation
+  is complete in the local release candidate; packaging and release checks are
+  recorded in the release QA notes. Marketplace publication remains separate.
+- **0.5.0 — January 2027 target:** MCP Server Generator, token-saving controls,
+  multi-project Cockpit/Dashboard redesign, and editor compatibility work.
+
+The 0.3.1/0.3.2 labels describe the agreed feature milestones. They are bundled
+in 0.4.0 rather than represented as separately published releases.
+
+## v0.5.0 requirements captured from the owner
+
+- Generate TypeScript/Python MCP scaffolds, tool schemas, tests and static
+  safety checks; optional AI-assisted authoring is explicitly opt-in.
+- A token-saving mode switch in the interface, scoped to each project: select
+  necessary context, avoid repeated data, and set reviewer/context budgets.
+  Measure on comparable workloads and label estimates; do not promise a fixed
+  savings percentage or control over other applications' private chat internals.
+- Prioritize experienced users managing several projects: a work queue of
+  project status, context, quota and pending actions; keep the sidebar scoped
+  to the active project. Put deeper details behind deliberate expansion.
+- Make project identity, source freshness, missing data, scan failure and quota
+  resets unambiguous. A stale reading must not pretend to be a provider update.
+- Verify Cursor/Antigravity and other editors individually before announcing
+  their native conversation or AI API support.
+
+The detailed brief is in [docs/v0.5-product-brief.md](docs/v0.5-product-brief.md).
+January is a planning target, not a claim these features already exist.
+
+## Website after v0.4.0
+
+Build a developer-product website introducing Context Control and allowing
+users to read/customize `SKILL.md`. Vercel/Supabase are reference examples from
+the owner; visual direction, hosting and account/storage choices are still open.
 
 ## Product direction
 
@@ -58,13 +103,26 @@ using the model active for that message.
 
 ## Handoff direction
 
-- Preserve a compact representation of every meaningful conversation turn.
+- Preserve every meaningful conversation turn without silent trimming.
 - Carry initial and latest user intent, decisions, pending work, referenced
   files, active model, and model history.
 - Produce a provider-neutral continuation prompt that another AI can use
   without requiring the user to explain the project again.
 - Improve local summarization without sending private conversations to a remote
   service by default.
+
+## Reusable Skills
+
+Version 0.3.0 introduces the local Conversation-to-Skill workflow:
+
+- create an editable `SKILL.md` draft from the active project's conversation;
+- target Universal Agent Skills, Codex, Claude Code, or Gemini CLI;
+- preview before writing and confirm before replacing an existing Skill;
+- block likely credentials and warn about dangerous commands or private paths.
+
+The Doctor/import/prompt-test follow-ups are implemented for the 0.4.0 release
+candidate. Further work includes deeper activation evaluation and optional
+AI-assisted authoring with explicit provider and budget selection.
 
 ## Quality gates for a new provider or editor
 

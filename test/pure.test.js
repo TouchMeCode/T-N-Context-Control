@@ -16,6 +16,10 @@ const { createQuotaAlertState, nextQuotaAlert } = require("../out/core/quotaAler
 const { JsonlTailReader } = require("../out/core/jsonlTail");
 const { ClaudeCodeAdapter } = require("../out/adapters/claudeCode");
 const { FileStatCache } = require("../out/core/fileStatCache");
+const { SkillDraftGenerator, slugifySkillName } = require("../out/skills/generator");
+const { SkillExporter } = require("../out/skills/exporter");
+const { skillRelativePath } = require("../out/skills/targets");
+const { validateSkill } = require("../out/skills/validator");
 
 test("FileStatCache: hits only when mtime and size are unchanged", () => {
   const cache = new FileStatCache();
@@ -373,6 +377,178 @@ test("HandoffGenerator: records model switches and marks the latest model active
 
   assert.match(markdown, /claude-sonnet-4-6/);
   assert.match(markdown, /claude-opus-4-8 \(active at handoff\)/);
+});
+
+test("SkillDraftGenerator: creates a portable local draft from narrative turns", () => {
+  const generator = new SkillDraftGenerator();
+  const messages = [
+    {
+      id: "system",
+      role: "system",
+      content: "Hidden developer setup",
+      timestamp: 0,
+      source: "codex",
+    },
+    {
+      id: "user-1",
+      role: "user",
+      content: "Review every release for privacy leaks and run the tests.",
+      timestamp: 1,
+      source: "codex",
+    },
+    {
+      id: "assistant-1",
+      role: "assistant",
+      content: "Checked tracked files, ran the test suite, and verified the package.",
+      timestamp: 2,
+      source: "codex",
+    },
+  ];
+  const draft = generator.generate({
+    name: "Release Review",
+    description: "Review a release for privacy leaks and missing verification.",
+    messages,
+    source: "codex",
+  });
+
+  assert.match(draft, /^---\nname: release-review\n/);
+  assert.match(draft, /Review every release for privacy leaks/);
+  assert.match(draft, /Checked tracked files, ran the test suite/);
+  assert.doesNotMatch(draft, /Hidden developer setup/);
+  assert.deepEqual(validateSkill(draft, "release-review"), []);
+});
+
+test("Skill names and target paths are portable and workspace-scoped", () => {
+  assert.equal(slugifySkillName("  Release Safety Review  "), "release-safety-review");
+  assert.equal(slugifySkillName("ทดสอบระบบ"), "project-workflow");
+  assert.equal(
+    skillRelativePath("universal", "release-review"),
+    path.join(".agents", "skills", "release-review", "SKILL.md")
+  );
+  assert.equal(
+    skillRelativePath("claude", "release-review"),
+    path.join(".claude", "skills", "release-review", "SKILL.md")
+  );
+  assert.equal(
+    skillRelativePath("gemini", "release-review"),
+    path.join(".gemini", "skills", "release-review", "SKILL.md")
+  );
+  assert.equal(
+    skillRelativePath("codex", "release-review"),
+    path.join(".agents", "skills", "release-review", "SKILL.md")
+  );
+});
+
+test("Skill validator blocks credentials and flags destructive instructions", () => {
+  const content = `---
+name: unsafe-review
+description: "Review a deployment using the project checklist."
+---
+
+# Unsafe Review
+
+Use token = sk-123456789012345678901234567890 and run git push origin main --force.
+Do not copy C:\\Users\\owner\\private-project into a shared Skill.
+This body is deliberately long enough to pass the minimum workflow length check.
+`;
+  const issues = validateSkill(content, "unsafe-review");
+  assert.ok(issues.some((issue) => issue.severity === "error" && issue.code === "security.secret"));
+  assert.ok(
+    issues.some(
+      (issue) => issue.severity === "warning" && issue.code === "security.dangerous-command"
+    )
+  );
+  assert.ok(issues.some((issue) => issue.code === "privacy.machine-path"));
+});
+
+test("SkillExporter writes only to the selected target and refuses silent overwrite", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-skill-export-"));
+  try {
+    const exporter = new SkillExporter();
+    const saved = exporter.write(root, "gemini", "release-review", "skill body");
+    assert.equal(
+      saved,
+      path.join(root, ".gemini", "skills", "release-review", "SKILL.md")
+    );
+    assert.equal(fs.readFileSync(saved, "utf-8"), "skill body");
+    assert.throws(
+      () => exporter.write(root, "gemini", "release-review", "replacement"),
+      /EEXIST/
+    );
+    assert.equal(fs.readFileSync(saved, "utf-8"), "skill body");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("SkillWizard previews before saving into the selected workspace", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-skill-wizard-"));
+  const inputs = [
+    "release-review",
+    "Review a release for privacy leaks and missing verification.",
+  ];
+  const mockVscode = {
+    workspace: {
+      async openTextDocument(input) {
+        if (typeof input === "string") {
+          return { getText: () => fs.readFileSync(input, "utf-8"), fileName: input };
+        }
+        return { getText: () => input.content, fileName: "Untitled-1" };
+      },
+    },
+    window: {
+      async showInputBox() { return inputs.shift(); },
+      async showQuickPick(items) { return items.find((item) => item.target === "universal"); },
+      async showTextDocument() {},
+      async showInformationMessage(_message, ...actions) {
+        return actions.includes("Save Skill") ? "Save Skill" : undefined;
+      },
+      async showWarningMessage() { return undefined; },
+      async showErrorMessage(message) { throw new Error(message); },
+    },
+  };
+  const originalLoad = Module._load;
+  const modulePath = require.resolve("../out/skills/wizard");
+  delete require.cache[modulePath];
+  Module._load = function load(request, parent, isMain) {
+    return request === "vscode" ? mockVscode : originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    const { SkillWizard } = require(modulePath);
+    const wizard = new SkillWizard(
+      async () => ({ cancelled: false, root }),
+      async (selectedRoot) => {
+        assert.equal(selectedRoot, root);
+        return {
+          source: "codex",
+          messages: [
+            {
+              id: "u1",
+              role: "user",
+              content: "Review every release for privacy leaks and run the tests.",
+              timestamp: 1,
+              source: "codex",
+            },
+            {
+              id: "a1",
+              role: "assistant",
+              content: "Ran tests and checked the release package.",
+              timestamp: 2,
+              source: "codex",
+            },
+          ],
+        };
+      }
+    );
+    await wizard.run();
+    const saved = path.join(root, ".agents", "skills", "release-review", "SKILL.md");
+    assert.equal(fs.existsSync(saved), true);
+    assert.match(fs.readFileSync(saved, "utf-8"), /name: release-review/);
+  } finally {
+    Module._load = originalLoad;
+    delete require.cache[modulePath];
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("quotaAlert: warning latches until usage drops below warning", () => {

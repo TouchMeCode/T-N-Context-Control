@@ -24,4 +24,21 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run bundle
-      - run: node tools/dashboard-qa.mjs
+      - run: npm run test:mcp
+      # tools/dashboard-qa.mjs is a manual browser inspection helper, not a CLI test.
+
+  extension-host:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        vscode: ["1.85.0", "stable"]
+    env:
+      VSCODE_TEST_VERSION: ${{ matrix.vscode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: xvfb-run -a npm run test:host

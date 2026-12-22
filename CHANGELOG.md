@@ -2,6 +2,89 @@
 
 All notable changes to **T&N Context Control** are listed here.
 
+## [0.4.0] — 2026-12-22
+
+### Skill Doctor (the v0.3.1 milestone, included in this release)
+
+- Inspect broad/narrow activation descriptions, positive/negative sample
+  prompts, missing or out-of-folder references, and script resources.
+- Local wording checks require no model. Optional selected-model activation
+  tests send only the description and examples after user confirmation.
+- Open existing Skills for editing, or improve the trigger directly in the
+  editor without silently saving it.
+- Import from another project's SKILL.md with its supporting resources.
+
+### Code Review Pack (the v0.3.2 milestone, included in this release)
+
+- Capture tracked changes against HEAD, untracked files or explicitly selected
+  source files as a stable, project-scoped snapshot; never silently trim it.
+- Run explicitly selected npm compile/test/lint scripts as visible editor
+  tasks, record exit status, and invalidate evidence when the snapshot changes.
+- Export a Markdown pack with source, Git diff, check evidence and a severity
+  rubric for another AI to continue reviewing.
+- Create an editable project Code Review Skill through the existing preview
+  and validation flow.
+
+### AI review coordination and Skill sharing
+
+- The main VS Code chat can dispatch independent reviewer requests with the
+  `tnReviewTeam` tool, then consolidate their findings in the same chat.
+- A standalone review command selects coordinator/reviewer models. The lead
+  plans two or three distinct roles; reviewers run with isolated prompts and
+  at most two concurrent requests; the lead consolidates their evidence.
+- A bundled stdio MCP bridge prepares snapshots and aggregates actual native
+  reviewer results for Codex/Claude hosts. The calling chat dispatches native
+  agents where supported; MCP itself does not create model sessions.
+- Local Skill ZIP import/export includes supporting resources, checks unsafe
+  archive paths, links, credentials and size limits, and previews before install.
+- Failed/cancelled reviews and checks not run are never reported as clean.
+
+### Privacy and compatibility
+
+- Treat selected Git paths literally, reject hard-linked source and common
+  auth configuration files, and scan raw text for quoted credentials.
+- Preserve edits and redactions in Skill ZIP and Review Pack previews when
+  exporting; reject previews closed before export.
+- Cancel provider requests on response-limit failures and flag source changes
+  detected after AI review.
+- Monitoring, Skill inspection/sharing and Review Pack generation remain local.
+  Optional model features can transmit selected source or metadata and consume
+  provider quota/billing. Each dispatch requires a user-selected provider and
+  confirmation; no automatic paid fallback or retry is used.
+- AI APIs are feature-detected. Editors without them retain local workflows
+  and can use the standalone MCP bridge (Node.js 18+ and Git required).
+
+The v0.3.1/v0.3.2 milestones above are bundled into v0.4.0; they are not claimed
+as separately published Marketplace releases.
+
+## [0.3.0] — 2026-11-23
+
+### Added
+
+- **Create Skill from Conversation.** Turn the active project's local Codex or
+  Claude Code conversation into an editable `SKILL.md` draft without sending
+  conversation data to an API.
+- Export project Skills for Universal Agent Skills (`.agents/skills`), Codex
+  (`.agents/skills`), Claude Code (`.claude/skills`), or Gemini CLI
+  (`.gemini/skills`).
+- Preview and edit every draft before saving. Existing Skills are never
+  replaced without explicit confirmation.
+- Validate required metadata, portable names, descriptions, and instruction
+  length; block likely credentials and warn about destructive commands or
+  machine-specific user paths.
+- Added the Skill workflow to the Command Palette, Context Control menu, and
+  Cockpit.
+- An editor toolbar Save Skill action remains available while reviewing the
+  draft, even when its notification is hidden.
+- Strict YAML validation, recoverable draft editing, and atomic replacement of
+  existing Skills. Linked destinations are rejected to keep writes inside the
+  selected project.
+
+### Changed
+
+- Split the Skill wizard, local draft generator, validator, target mapping,
+  and filesystem exporter into independently testable modules.
+
 ## [0.2.6] — 2026-10-30
 
 ### Fixed
