@@ -118,6 +118,36 @@ test("Doctor reports narrow triggers and private script material", () => {
     assert.ok(report.issues.some((issue) => issue.code === "scripts.secret"));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+test("Snapshot explains Git folder problems without dumping the raw git command", async () => {
+  const outside = temporary("cc-not-a-repo-");
+  const empty = temporary("cc-empty-repo-");
+  const repo = repository();
+  const savedCeiling = process.env.GIT_CEILING_DIRECTORIES;
+  // Stop Git from walking up into a parent repository that may exist on a developer machine.
+  process.env.GIT_CEILING_DIRECTORIES = path.dirname(outside);
+  try {
+    write(outside, "a.js", "export const a = 1;\n");
+    const notRepo = await captureSnapshot(outside).then(() => undefined, (error) => error);
+    assert.match(notRepo.message, /is not a Git repository\. Open the repository's root folder/);
+    assert.doesNotMatch(notRepo.message, /core\.quotepath|Command failed/);
+
+    git(empty, "init", "--quiet");
+    write(empty, "a.js", "export const a = 1;\n");
+    await assert.rejects(() => captureSnapshot(empty), /no commits yet/);
+
+    write(repo, "nested/inner.js", "export const inner = 1;\n");
+    await assert.rejects(() => captureSnapshot(path.join(repo, "nested")), /is inside a Git repository but is not its root/);
+
+    const savedPath = process.env.PATH;
+    process.env.PATH = "";
+    try {
+      await assert.rejects(() => captureSnapshot(repo), /Git was not found/);
+    } finally { process.env.PATH = savedPath; }
+  } finally {
+    if (savedCeiling === undefined) delete process.env.GIT_CEILING_DIRECTORIES; else process.env.GIT_CEILING_DIRECTORIES = savedCeiling;
+    for (const dir of [outside, empty, repo]) fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 test("Snapshot includes staged, unstaged, untracked and deleted source without mixing projects", async () => {
   const root = repository();
   try {

@@ -2,6 +2,20 @@
 
 All notable changes to **T&N Context Control** are listed here.
 
+## [0.4.1] — 2026-12-22
+
+### Fixed
+
+- Code review commands no longer show the raw `git -c core.quotepath=false …`
+  command line when Git cannot be used. They now explain the cause in plain
+  words:
+  - the open folder is not a Git repository → open the repository root folder;
+  - the open folder is inside a repository but is not its root → names the
+    root folder to open;
+  - the repository has no commits yet → make a first commit;
+  - Git is not installed or does not respond.
+- The review MCP server reports version 0.4.1.
+
 ## [0.4.0] — 2026-12-22
 
 ### Skill Doctor (the v0.3.1 milestone, included in this release)

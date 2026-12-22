@@ -28,7 +28,7 @@ export function startReviewMcp(root: string): void {
       if (!params || typeof params.protocolVersion !== "string") { error(request.id, -32602, "protocolVersion is required."); return; }
       initialized = true;
       const supported = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
-      reply({ protocolVersion: supported.includes(params.protocolVersion) ? params.protocolVersion : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "tn-context-review", version: "0.4.0" }, instructions: "Main chat coordinates native reviewers. This server prepares snapshots and aggregates results; it never spawns an AI or executes project scripts." });
+      reply({ protocolVersion: supported.includes(params.protocolVersion) ? params.protocolVersion : "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "tn-context-review", version: "0.4.1" }, instructions: "Main chat coordinates native reviewers. This server prepares snapshots and aggregates results; it never spawns an AI or executes project scripts." });
       return;
     }
     if (!ready) { error(request.id, -32002, "Initialize and send notifications/initialized first."); return; }

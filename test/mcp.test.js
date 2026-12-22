@@ -35,7 +35,7 @@ test("Bundled MCP stdio lifecycle and complete review roundtrip", { timeout: 300
   try {
     assert.equal((await request("tools/list", {})).error.code, -32002);
     const initialize = await request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "release-test", version: "1" } });
-    assert.equal(initialize.result.serverInfo.version, "0.4.0");
+    assert.equal(initialize.result.serverInfo.version, "0.4.1");
     send({ jsonrpc: "2.0", method: "notifications/initialized" });
     const tools = (await request("tools/list", {})).result.tools;
     assert.deepEqual(tools.map((tool) => tool.name), ["prepare_review", "submit_review", "finish_review"]);

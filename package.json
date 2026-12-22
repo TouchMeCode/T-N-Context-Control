@@ -2,7 +2,7 @@
   "name": "tn-context-control",
   "displayName": "T&N Context Control",
   "description": "AI context monitoring, Skill Doctor and sharing, Git review packs and coordinated AI code reviews — by T&N Control",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "tn-control",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "icon.png",
@@ -99,14 +99,38 @@
         "command": "contextControl.showLogs",
         "title": "Context Control: Show Logs"
       },
-      { "command": "contextControl.skillDoctor", "title": "Context Control: Skill Doctor" },
-      { "command": "contextControl.importSkill", "title": "Context Control: Import Skill" },
-      { "command": "contextControl.exportSkill", "title": "Context Control: Export Skill ZIP" },
-      { "command": "contextControl.reviewPack", "title": "Context Control: Export Code Review Pack" },
-      { "command": "contextControl.reviewChecks", "title": "Context Control: Run Review Checks" },
-      { "command": "contextControl.reviewTeam", "title": "Context Control: Start AI Review Team" },
-      { "command": "contextControl.reviewSkill", "title": "Context Control: Create Code Review Skill" },
-      { "command": "contextControl.reviewMcpSetup", "title": "Context Control: Review MCP Setup" }
+      {
+        "command": "contextControl.skillDoctor",
+        "title": "Context Control: Skill Doctor"
+      },
+      {
+        "command": "contextControl.importSkill",
+        "title": "Context Control: Import Skill"
+      },
+      {
+        "command": "contextControl.exportSkill",
+        "title": "Context Control: Export Skill ZIP"
+      },
+      {
+        "command": "contextControl.reviewPack",
+        "title": "Context Control: Export Code Review Pack"
+      },
+      {
+        "command": "contextControl.reviewChecks",
+        "title": "Context Control: Run Review Checks"
+      },
+      {
+        "command": "contextControl.reviewTeam",
+        "title": "Context Control: Start AI Review Team"
+      },
+      {
+        "command": "contextControl.reviewSkill",
+        "title": "Context Control: Create Code Review Skill"
+      },
+      {
+        "command": "contextControl.reviewMcpSetup",
+        "title": "Context Control: Review MCP Setup"
+      }
     ],
     "languageModelTools": [
       {
@@ -116,10 +140,46 @@
         "canBeReferencedInPrompt": true,
         "modelDescription": "Dispatch two or three independent read-only reviewer requests and return evidence to this main chat. You remain coordinator: provide distinct correctness, security and tests tasks, validate findings, consolidate disagreement and disclose incomplete results. The user selects a model and approves source transmission before dispatch. No tools or file edits are available to reviewers.",
         "inputSchema": {
-          "type": "object", "additionalProperties": false,
+          "type": "object",
+          "additionalProperties": false,
           "properties": {
-            "files": { "type": "array", "minItems": 1, "maxItems": 30, "items": { "type": "string" }, "description": "Workspace-relative source paths; omitted means Git changes." },
-            "tasks": { "type": "array", "minItems": 2, "maxItems": 3, "items": { "type": "object", "additionalProperties": false, "properties": { "role": { "type": "string", "enum": ["correctness", "security", "tests"] }, "focus": { "type": "string", "minLength": 10, "maxLength": 1000 } }, "required": ["role", "focus"] } }
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 30,
+              "items": {
+                "type": "string"
+              },
+              "description": "Workspace-relative source paths; omitted means Git changes."
+            },
+            "tasks": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "correctness",
+                      "security",
+                      "tests"
+                    ]
+                  },
+                  "focus": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "role",
+                  "focus"
+                ]
+              }
+            }
           }
         }
       }
