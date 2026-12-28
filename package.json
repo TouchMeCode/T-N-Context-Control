@@ -240,7 +240,7 @@
     "typescript": "^5.4.0"
   },
   "dependencies": {
-    "chokidar": "^4.0.3",
+    "chokidar": "^6.0.1",
     "jszip": "^3.10.2",
     "yaml": "^2.9.1"
   }
