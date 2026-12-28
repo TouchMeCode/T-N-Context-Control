@@ -233,11 +233,11 @@
     }
   },
   "devDependencies": {
-    "@types/node": "^18.19.0",
-    "@types/vscode": "^1.85.0",
-    "@vscode/test-electron": "^2.5.2",
+    "@types/node": "^26.6.12",
+    "@types/vscode": "^1.150.0",
+    "@vscode/test-electron": "^4.0.0",
     "esbuild": "^0.28.2",
-    "typescript": "^5.4.0"
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "chokidar": "^4.0.3",
